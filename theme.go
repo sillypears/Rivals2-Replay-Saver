@@ -7,8 +7,6 @@ import (
 	"fyne.io/fyne/v2/theme"
 )
 
-// appTheme is Fyne's default theme with a violet accent, rounder corners and
-// roomier spacing. Light or dark follows the operating system setting.
 type appTheme struct{ fyne.Theme }
 
 func newAppTheme() fyne.Theme { return appTheme{theme.DefaultTheme()} }
@@ -100,7 +98,6 @@ func (t appTheme) Size(n fyne.ThemeSizeName) float32 {
 	return t.Theme.Size(n)
 }
 
-// cardStroke outlines the panels.
 func cardStroke(v fyne.ThemeVariant) color.Color {
 	if v == theme.VariantDark {
 		return color.NRGBA{R: 0x24, G: 0x33, B: 0x52, A: 0xff}
@@ -108,7 +105,6 @@ func cardStroke(v fyne.ThemeVariant) color.Color {
 	return offwhite
 }
 
-// cardColor is the background of the panels that group the window's sections.
 func cardColor(v fyne.ThemeVariant) color.Color {
 	if v == theme.VariantDark {
 		return darkSurface

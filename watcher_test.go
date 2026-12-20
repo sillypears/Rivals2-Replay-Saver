@@ -19,7 +19,7 @@ type harness struct {
 
 func newHarness(t *testing.T, mutate func(*Options)) *harness {
 	h := &harness{t: t, src: t.TempDir(), clock: time.Unix(1_700_000_000, 0)}
-	h.dest = filepath.Join(t.TempDir(), "share", "replays") // does not exist yet
+	h.dest = filepath.Join(t.TempDir(), "share", "replays")
 	opts := Options{
 		Source: h.src, Dest: h.dest, Station: "station1",
 		SettleTime: 5 * time.Second,
@@ -38,12 +38,10 @@ func (h *harness) write(name, body string) {
 	if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
 		h.t.Fatal(err)
 	}
-	// Give each write a distinct mtime, as a real write would have.
 	h.clock = h.clock.Add(time.Second)
 	os.Chtimes(p, h.clock, h.clock)
 }
 
-// advance moves the clock forward, scanning once a second like the real poller.
 func (h *harness) advance(d time.Duration) {
 	for step := time.Duration(0); step < d; step += time.Second {
 		h.clock = h.clock.Add(time.Second)

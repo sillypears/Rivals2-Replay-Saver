@@ -38,7 +38,6 @@ func TestParseReplayName(t *testing.T) {
 	}
 }
 
-// webFixture is a replays folder with two stations and a TSH drop-in folder.
 func webFixture(t *testing.T) (root, themeDir string, srv *httptest.Server) {
 	t.Helper()
 	base := t.TempDir()
@@ -155,7 +154,6 @@ body { -webkit-text-stroke: 4px red; }
 func TestTSHThemeDropIn(t *testing.T) {
 	_, themeDir, srv := webFixture(t)
 
-	// Organizer drops in their whole TSH folder while the server is running.
 	tsh := filepath.Join(themeDir, "TournamentStreamHelper")
 	os.MkdirAll(filepath.Join(tsh, "layout", "fonts", "Saira"), 0o755)
 	os.MkdirAll(filepath.Join(tsh, "out"), 0o755)
@@ -209,7 +207,6 @@ func TestAutomaticThemeFromLogo(t *testing.T) {
 	dir := t.TempDir()
 	os.WriteFile(filepath.Join(dir, "main.css"), []byte(tshMainCSS), 0o644)
 	os.WriteFile(filepath.Join(dir, "settings.json"), []byte(`{"automatic_theme": true}`), 0o644)
-	// Mostly dark blue with a yellow stripe and some white (ignored).
 	writePNG(t, filepath.Join(dir, "logo.png"), color.NRGBA{0x10, 0x20, 0x80, 0xff}, color.NRGBA{0xff, 0xc0, 0x00, 0xff})
 
 	css, err := themeCSS(dir)
