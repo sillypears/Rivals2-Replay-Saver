@@ -29,7 +29,7 @@ type Config struct {
 	StartInTray  bool
 	WebServer    bool
 	WebPort      int
-	TSHTheme     string 
+	TSHTheme     string
 	CORSOrigins  []string
 
 	path    string
@@ -86,7 +86,6 @@ func isGoRunBuild(exe string) bool {
 }
 
 func loadConfig() (Config, error) { return loadConfigFrom(configPaths()) }
-
 
 func loadConfigFrom(paths []string) (Config, error) {
 	cfg := defaultConfig()
