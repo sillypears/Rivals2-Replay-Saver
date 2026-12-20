@@ -1,0 +1,108 @@
+package main
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestFirstRunCreatesConfigNextToProgram(t *testing.T) {
+	appDir, userDir := t.TempDir(), t.TempDir()
+	next := filepath.Join(appDir, "config.ini")
+	user := filepath.Join(userDir, "Rivals2ReplaySaver", "config.ini")
+
+	cfg, err := loadConfigFrom([]string{next, user})
+	if err != nil || !cfg.created || cfg.path != next {
+		t.Fatalf("got path=%q created=%v err=%v; want %q created", cfg.path, cfg.created, err, next)
+	}
+	data, err := os.ReadFile(next)
+	if err != nil || !strings.Contains(string(data), "copy_to =") {
+		t.Fatalf("config.ini not written: %v\n%s", err, data)
+	}
+
+	// Second run reads the file instead of creating another.
+	cfg, err = loadConfigFrom([]string{next, user})
+	if err != nil || cfg.created || cfg.path != next {
+		t.Fatalf("second run: path=%q created=%v err=%v", cfg.path, cfg.created, err)
+	}
+	if _, err := os.Stat(user); err == nil {
+		t.Error("should not also create the per-user file")
+	}
+}
+
+func TestFirstRunFallsBackWhenProgramFolderIsReadOnly(t *testing.T) {
+	// A path under a regular file can never be created, like a locked folder.
+	blocker := filepath.Join(t.TempDir(), "file")
+	os.WriteFile(blocker, nil, 0o644)
+	user := filepath.Join(t.TempDir(), "Rivals2ReplaySaver", "config.ini")
+
+	cfg, err := loadConfigFrom([]string{filepath.Join(blocker, "config.ini"), user})
+	if err != nil || !cfg.created || cfg.path != user {
+		t.Fatalf("got path=%q created=%v err=%v; want %q", cfg.path, cfg.created, err, user)
+	}
+}
+
+func TestParseINI(t *testing.T) {
+	t.Setenv("REPLAY_SHARE", `\\nas\replays`)
+	cfg := defaultConfig()
+	src := `
+; comment
+[settings]
+station =
+copy_to = "%REPLAY_SHARE%\event"
+copy_existing = TRUE
+auto_start = 0
+`
+	if err := parseINI([]byte(src), &cfg); err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Station != defaultStation() {
+		t.Errorf("blank station should fall back to host name, got %q", cfg.Station)
+	}
+	if cfg.Source != defaultSource() {
+		t.Errorf("missing replay_folder should use the default, got %q", cfg.Source)
+	}
+	if cfg.Dest != `\\nas\replays\event` {
+		t.Errorf("copy_to = %q", cfg.Dest)
+	}
+	if !cfg.CopyExisting || cfg.AutoStart {
+		t.Errorf("bools parsed wrong: %+v", cfg)
+	}
+}
+
+func TestParseINIInlineComments(t *testing.T) {
+	cfg := defaultConfig()
+	src := "station =   ; blank = host name\ncopy_to = D:\\replays#1;x   # the share\nauto_start = false ; off\n"
+	if err := parseINI([]byte(src), &cfg); err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Station != defaultStation() || cfg.Dest != `D:\replays#1;x` || cfg.AutoStart {
+		t.Errorf("got station=%q dest=%q auto=%v", cfg.Station, cfg.Dest, cfg.AutoStart)
+	}
+}
+
+func TestParseINIReportsMistakes(t *testing.T) {
+	cfg := defaultConfig()
+	err := parseINI([]byte("auto_start = maybe\ncopyto = x\nnonsense\n"), &cfg)
+	if err == nil || !strings.Contains(err.Error(), "line 1") || !strings.Contains(err.Error(), "line 2") || !strings.Contains(err.Error(), "line 3") {
+		t.Fatalf("want errors for lines 1-3, got %v", err)
+	}
+}
+
+func TestINIRoundTripKeepsAutomaticValuesBlank(t *testing.T) {
+	cfg := defaultConfig()
+	cfg.Dest = `Z:\replays`
+	cfg.CopyExisting = true
+	out := string(formatINI(cfg))
+	if !strings.Contains(out, "\nstation = \n") || !strings.Contains(out, "\nreplay_folder = \n") {
+		t.Errorf("host name / default folder should be saved blank:\n%s", out)
+	}
+	back := defaultConfig()
+	if err := parseINI([]byte(out), &back); err != nil {
+		t.Fatal(err)
+	}
+	if back.Dest != cfg.Dest || back.CopyExisting != cfg.CopyExisting || back.Station != cfg.Station {
+		t.Errorf("round trip mismatch: %+v vs %+v", back, cfg)
+	}
+}
