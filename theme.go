@@ -13,12 +13,16 @@ type appTheme struct{ fyne.Theme }
 
 func newAppTheme() fyne.Theme { return appTheme{theme.DefaultTheme()} }
 
+// Palette: blue #2861ef, orange #d67500 accents, off-white #d1e1fc.
 var (
-	accent      = color.NRGBA{R: 0x7c, G: 0x5c, B: 0xff, A: 0xff}
-	darkBg      = color.NRGBA{R: 0x14, G: 0x15, B: 0x1b, A: 0xff}
-	darkSurface = color.NRGBA{R: 0x1e, G: 0x20, B: 0x29, A: 0xff}
-	darkInput   = color.NRGBA{R: 0x26, G: 0x29, B: 0x34, A: 0xff}
-	lightBg     = color.NRGBA{R: 0xf4, G: 0xf5, B: 0xf8, A: 0xff}
+	accent      = color.NRGBA{R: 0x28, G: 0x61, B: 0xef, A: 0xff}
+	orange      = color.NRGBA{R: 0xd6, G: 0x75, B: 0x00, A: 0xff}
+	offwhite    = color.NRGBA{R: 0xd1, G: 0xe1, B: 0xfc, A: 0xff}
+	navyText    = color.NRGBA{R: 0x0f, G: 0x1b, B: 0x33, A: 0xff}
+	darkBg      = color.NRGBA{R: 0x0b, G: 0x12, B: 0x20, A: 0xff}
+	darkSurface = color.NRGBA{R: 0x13, G: 0x1c, B: 0x2e, A: 0xff}
+	darkInput   = color.NRGBA{R: 0x1c, G: 0x29, B: 0x42, A: 0xff}
+	lightBg     = color.NRGBA{R: 0xed, G: 0xf3, B: 0xfe, A: 0xff}
 	white       = color.NRGBA{R: 0xff, G: 0xff, B: 0xff, A: 0xff}
 	successCol  = color.NRGBA{R: 0x22, G: 0xc5, B: 0x5e, A: 0xff}
 )
@@ -32,21 +36,37 @@ func (t appTheme) Color(n fyne.ThemeColorName, v fyne.ThemeVariant) color.Color 
 		return color.NRGBA{R: accent.R, G: accent.G, B: accent.B, A: 0x55}
 	case theme.ColorNameInputBorder:
 		if dark {
-			return color.NRGBA{R: 0x5a, G: 0x5f, B: 0x70, A: 0xff}
+			return color.NRGBA{R: 0x3a, G: 0x4d, B: 0x75, A: 0xff}
 		}
-		return color.NRGBA{R: 0xb4, G: 0xb8, B: 0xc4, A: 0xff}
+		return color.NRGBA{R: 0xa9, G: 0xbf, B: 0xe6, A: 0xff}
+	case theme.ColorNameSeparator:
+		if dark {
+			return color.NRGBA{R: 0x24, G: 0x33, B: 0x52, A: 0xff}
+		}
+		return offwhite
 	case theme.ColorNameSuccess:
 		return successCol
+	case theme.ColorNameWarning:
+		return orange
+	case theme.ColorNameForegroundOnWarning:
+		return color.NRGBA{R: 0x10, G: 0x21, B: 0x3f, A: 0xff}
+	case theme.ColorNameForegroundOnPrimary:
+		return white
+	case theme.ColorNameForeground:
+		if dark {
+			return offwhite
+		}
+		return navyText
 	case theme.ColorNameDisabled:
 		if dark {
-			return color.NRGBA{R: 0x8a, G: 0x8f, B: 0x9e, A: 0xff}
+			return color.NRGBA{R: 0x7d, G: 0x91, B: 0xb5, A: 0xff}
 		}
-		return color.NRGBA{R: 0x86, G: 0x8b, B: 0x98, A: 0xff}
+		return color.NRGBA{R: 0x7a, G: 0x8b, B: 0xab, A: 0xff}
 	case theme.ColorNamePlaceHolder:
 		if dark {
-			return color.NRGBA{R: 0x9a, G: 0x9f, B: 0xae, A: 0xff}
+			return color.NRGBA{R: 0x8e, G: 0xa3, B: 0xc7, A: 0xff}
 		}
-		return color.NRGBA{R: 0x6e, G: 0x73, B: 0x80, A: 0xff}
+		return color.NRGBA{R: 0x5a, G: 0x6b, B: 0x8c, A: 0xff}
 	case theme.ColorNameBackground:
 		if dark {
 			return darkBg
@@ -61,7 +81,7 @@ func (t appTheme) Color(n fyne.ThemeColorName, v fyne.ThemeVariant) color.Color 
 		if dark {
 			return darkInput
 		}
-		return color.NRGBA{R: 0xee, G: 0xef, B: 0xf4, A: 0xff}
+		return color.NRGBA{R: 0xe4, G: 0xed, B: 0xfd, A: 0xff}
 	}
 	return t.Theme.Color(n, v)
 }
@@ -78,6 +98,14 @@ func (t appTheme) Size(n fyne.ThemeSizeName) float32 {
 		return 22
 	}
 	return t.Theme.Size(n)
+}
+
+// cardStroke outlines the panels.
+func cardStroke(v fyne.ThemeVariant) color.Color {
+	if v == theme.VariantDark {
+		return color.NRGBA{R: 0x24, G: 0x33, B: 0x52, A: 0xff}
+	}
+	return offwhite
 }
 
 // cardColor is the background of the panels that group the window's sections.

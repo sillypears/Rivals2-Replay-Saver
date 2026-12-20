@@ -43,6 +43,10 @@ copy_to = Z:\replays      ; replays go to Z:\replays\<station>\
 copy_existing = false     ; also copy replays already in the folder at start
 auto_start = true         ; start watching on launch
 start_in_tray = true      ; launch hidden in the tray
+web_server = false        ; true = host the replay web page, don't copy
+web_port = 8080
+tsh_theme =               ; blank = the tsh-theme folder next to the program
+cors_origins = https://sandberts.space   ; sites allowed to use the replay list
 ```
 
 Leave `station` and `replay_folder` blank and the same file works on every station. `%NAME%` in a value is replaced by the environment variable `NAME`. Changes made in the window are saved back to the same file.
@@ -55,6 +59,72 @@ Default replay folders:
 
 - **Windows:** `%LOCALAPPDATA%\Rivals2\Saved\Replays`
 - **Linux (Steam/Proton):** `~/.local/share/Steam/steamapps/compatdata/2217000/pfx/drive_c/users/steamuser/AppData/Local/Rivals2/Saved/Replays`
+
+## Replay web page (central machine)
+
+One machine (for example the organizer's PC, which needs no copy of the game)
+can host a web page listing every station's replays, newest first, with
+search, a filter per station, a download button, and a copy-link button for
+pasting a replay's direct link into another tool. It works on phones, so
+players can grab their replays over the venue Wi-Fi.
+
+That machine runs in **web server mode** instead of as a station: it does not
+watch or copy anything, it only serves the copy-to folder. Turn it on with
+either
+
+- `web_server = true` in that machine's `config.ini`, or
+- the same `config.ini` as the stations, starting the program with `--server`
+  (e.g. in a shortcut: `rivals2-replay-saver-windows-amd64.exe --server`).
+
+It is off by default, so stations never serve anything. The window shows the
+page's address (e.g. `http://192.168.1.20:8080`), and the activity log records
+each download. The port is `web_port` (default 8080). Windows asks once whether
+to allow it through the firewall: allow it on private networks.
+
+The page is read-only: it serves only `.rpl` files inside the replays folder.
+
+Other websites can use the replay list (`/api/replays`, JSON) and download
+replays from their own pages if they are listed in `cors_origins` (default
+`https://sandberts.space`; comma-separated, `*` for any site). Note that
+browsers block an `https://` site from fetching a plain `http://` address
+(mixed content) unless the browser grants local-network access, so for
+reliable use from an `https://` site, put this server behind HTTPS.
+
+Note for anyone with the link: the page has no login. Anyone who can reach it
+can list and download replays, so only expose it on networks you're happy
+with.
+
+### Theming the page with TournamentStreamHelper
+
+Drop your [TournamentStreamHelper](https://github.com/joaorb64/TournamentStreamHelper)
+files into the `tsh-theme` folder next to the program (created the first time
+web server mode starts) and the page picks them up, no restart needed:
+
+- your whole TSH folder, just its `layout` folder, or only `main.css`,
+  `logo.png`, `settings.json` and `fonts/`
+- colors and fonts come from the variables in `main.css` (`--bg-color`,
+  `--text-color`, `--p1-score-bg-color`, `--p2-score-bg-color`, `--font`,
+  `--border-radius`); player 1 and player 2 badges use the P1/P2 colors
+- `logo.png` replaces the page's logo
+- with `"automatic_theme": true` in `settings.json`, colors come from the logo
+- if TSH's `out` folder is there too, the page title shows the tournament name
+
+To use a live TSH install instead, set `tsh_theme` to its folder.
+
+## Running from source
+
+From the project folder (the first run compiles the GUI toolkit and takes a
+minute or two; later runs are quick):
+
+```sh
+go run .            # station mode
+go run . --server   # web server mode
+```
+
+Use `go run .`, not `go run main.go`: the program is split across several
+files. When started with `go run`, `config.ini` and `tsh-theme/` are kept in
+the folder you run it from (they are gitignored), since `go run` builds into a
+temporary folder.
 
 ## Building
 
@@ -77,7 +147,7 @@ Dependencies:
 - Arch: `sudo pacman -S go gcc mingw-w64-gcc`
 - Debian/Ubuntu: `sudo apt install golang gcc libgl1-mesa-dev xorg-dev libxkbcommon-dev gcc-mingw-w64-x86-64`
 
-Every push to `master` builds both binaries and publishes a GitHub release
+Every push to `main` builds both binaries and publishes a GitHub release
 (`.github/workflows/release.yml`).
 
 To re-render UI screenshots after changing the layout:

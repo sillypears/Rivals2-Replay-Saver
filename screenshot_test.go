@@ -40,17 +40,38 @@ func TestScreenshot(t *testing.T) {
 	if dir == "" {
 		t.Skip("set SCREENSHOT_DIR to render screenshots")
 	}
-	for name, v := range map[string]fyne.ThemeVariant{"light": theme.VariantLight, "dark": theme.VariantDark} {
+	shots := map[string]struct {
+		v      fyne.ThemeVariant
+		server bool
+	}{
+		"light":  {theme.VariantLight, false},
+		"dark":   {theme.VariantDark, false},
+		"server": {theme.VariantDark, true},
+	}
+	for name, s := range shots {
+		v := s.v
 		a := test.NewTempApp(t)
 		a.Settings().SetTheme(forcedVariant{newAppTheme(), v})
 		cfg := defaultConfig()
 		cfg.Station = "station1"
 		cfg.Source = `C:\Users\player\AppData\Local\Rivals2\Saved\Replays`
 		cfg.Dest = `\\nas\replays`
-		u := &ui{app: forcedApp{a, forcedSettings{a.Settings(), v}}, cfg: cfg}
+		u := &ui{app: forcedApp{a, forcedSettings{a.Settings(), v}}, cfg: cfg, server: s.server}
 		w := test.NewWindow(u.build())
 		u.win = w
 		w.Resize(fyne.NewSize(1040, 820))
+		if s.server {
+			u.log(logInfo, "Web server mode: this machine hosts the replay page and does not copy replays")
+			u.log(logOK, "Replay page is online at http://192.168.1.20:8080  or  http://organizer-pc:8080")
+			u.log(logInfo, `Serving replays from \\nas\replays`)
+			u.log(logInfo, `Using TSH theme from C:\Tools\ReplaySaver\tsh-theme\TournamentStreamHelper\layout (Rivals Weekly #12)`)
+			u.log(logOK, `Downloaded station1/2026-12-20_19-11-02-981-Mossy(Lox)-Kestrel(Bur)-Game3.rpl by 192.168.1.57`)
+			u.setRunning(true)
+			u.stat2.SetText("148")
+			u.link.SetText("192.168.1.20:8080")
+			save(t, dir, name, w)
+			continue
+		}
 
 		u.log(logInfo, `Settings file: C:\Tools\ReplaySaver\config.ini`)
 		u.log(logInfo, `Watching C:\Users\player\AppData\Local\Rivals2\Saved\Replays`)
@@ -59,15 +80,18 @@ func TestScreenshot(t *testing.T) {
 		u.log(logOK, `Copied 2026-12-20_11-14-10-375-Player1(Lox)-Player2(Oly)-Game1.rpl -> \\nas\replays\station1\2026-12-20_11-14-10-375-Player1(Lox)-Player2(Oly)-Game1.rpl (6.2 MB)`)
 		u.log(logErr, `FAILED 2026-12-20_11-20-06-370-Player1(Lox)-Player2(Bur)-Game2.rpl: open \\nas\replays\station1: network path not found (will retry)`)
 		u.log(logOK, `Copied 2026-12-20_11-20-06-370-Player1(Lox)-Player2(Bur)-Game2.rpl -> \\nas\replays\station1\2026-12-20_11-20-06-370-Player1(Lox)-Player2(Bur)-Game2.rpl (7.1 MB)`)
-		u.setWatching(true)
-		u.copiedCount.SetText("2")
-		u.lastCopy.SetText("11:20:14")
-
-		f, err := os.Create(filepath.Join(dir, name+".png"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		png.Encode(f, w.Canvas().Capture())
-		f.Close()
+		u.setRunning(true)
+		u.stat2.SetText("2")
+		u.stat3.SetText("11:20:14")
+		save(t, dir, name, w)
 	}
+}
+
+func save(t *testing.T, dir, name string, w fyne.Window) {
+	f, err := os.Create(filepath.Join(dir, name+".png"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	png.Encode(f, w.Canvas().Capture())
 }

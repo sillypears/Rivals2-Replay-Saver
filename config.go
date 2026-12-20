@@ -8,12 +8,14 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"strconv"
 	"strings"
 )
 
 const (
 	appDirName     = "Rivals2ReplaySaver"
 	configFileName = "config.ini"
+	defaultWebPort = 8080
 )
 
 // Config holds the settings shown in the window.
@@ -28,6 +30,10 @@ type Config struct {
 	CopyExisting bool
 	AutoStart    bool
 	StartInTray  bool
+	WebServer    bool
+	WebPort      int
+	TSHTheme     string // blank = the tsh-theme folder next to the program
+	CORSOrigins  []string
 
 	path    string // file the settings were loaded from and are saved to
 	created bool   // the file did not exist and was created with defaults
@@ -40,6 +46,9 @@ func defaultConfig() Config {
 		CopyExisting: false,
 		AutoStart:    true,
 		StartInTray:  false,
+		WebServer:    false,
+		WebPort:      defaultWebPort,
+		CORSOrigins:  []string{"https://sandberts.space"},
 	}
 }
 
@@ -47,16 +56,43 @@ func defaultConfig() Config {
 // program (for organizers to distribute), then the user's settings folder.
 func configPaths() []string {
 	var out []string
-	if exe, err := os.Executable(); err == nil {
-		if real, err := filepath.EvalSymlinks(exe); err == nil {
-			exe = real
-		}
-		out = append(out, filepath.Join(filepath.Dir(exe), configFileName))
+	if dir := programDir(); dir != "" {
+		out = append(out, filepath.Join(dir, configFileName))
 	}
 	if dir, err := os.UserConfigDir(); err == nil {
 		out = append(out, filepath.Join(dir, appDirName, configFileName))
 	}
 	return out
+}
+
+// programDir is the folder holding the program, where config.ini and the
+// tsh-theme folder live. Under "go run" the program is built into a temporary
+// folder that is deleted afterwards, so the current folder is used instead.
+func programDir() string {
+	exe, err := os.Executable()
+	if err != nil {
+		return ""
+	}
+	if real, err := filepath.EvalSymlinks(exe); err == nil {
+		exe = real
+	}
+	if isGoRunBuild(exe) {
+		if wd, err := os.Getwd(); err == nil {
+			return wd
+		}
+	}
+	return filepath.Dir(exe)
+}
+
+// isGoRunBuild reports whether exe was built by "go run", which puts it in
+// <temp>/go-build<random>/.../exe/.
+func isGoRunBuild(exe string) bool {
+	for _, part := range strings.FieldsFunc(exe, func(r rune) bool { return r == '/' || r == '\\' }) {
+		if strings.HasPrefix(part, "go-build") {
+			return true
+		}
+	}
+	return false
 }
 
 func loadConfig() (Config, error) { return loadConfigFrom(configPaths()) }
@@ -135,6 +171,14 @@ func parseINI(data []byte, cfg *Config) error {
 			cfg.AutoStart, err = parseBool(val)
 		case "start_in_tray":
 			cfg.StartInTray, err = parseBool(val)
+		case "web_server":
+			cfg.WebServer, err = parseBool(val)
+		case "web_port":
+			cfg.WebPort, err = parsePort(val)
+		case "tsh_theme":
+			cfg.TSHTheme = expandEnv(val)
+		case "cors_origins":
+			cfg.CORSOrigins = splitList(val)
 		default:
 			err = fmt.Errorf("unknown setting %q", key)
 		}
@@ -157,6 +201,22 @@ func stripInlineComment(s string) string {
 		}
 	}
 	return s
+}
+
+// splitList splits "a, b c" into [a b c].
+func splitList(s string) []string {
+	return strings.FieldsFunc(s, func(r rune) bool { return r == ',' || r == ' ' || r == '\t' })
+}
+
+func parsePort(s string) (int, error) {
+	if s == "" {
+		return defaultWebPort, nil
+	}
+	n, err := strconv.Atoi(s)
+	if err != nil || n < 1 || n > 65535 {
+		return 0, fmt.Errorf("%q is not a port number (1-65535)", s)
+	}
+	return n, nil
 }
 
 func parseBool(s string) (bool, error) {
@@ -217,7 +277,23 @@ auto_start = %t
 ; Open hidden in the system tray instead of showing the window.
 ; Ignored (the window is shown) if the settings are incomplete.
 start_in_tray = %t
-`, station, source, cfg.Dest, cfg.CopyExisting, cfg.AutoStart, cfg.StartInTray)
+
+; Turn this machine into the replay web server instead of a station: it
+; does NOT copy replays, it serves a page listing every replay in copy_to,
+; with downloads, at http://<this computer>:<web_port>. Leave this false on
+; stations; turn it on for one central machine (or start the program there
+; with --server).
+web_server = %t
+web_port = %d
+
+; TournamentStreamHelper theme for the web page. Blank = the tsh-theme folder
+; next to the program: drop your TSH layout files there.
+tsh_theme = %s
+
+; Other websites allowed to read the replay list and files from their own
+; pages (CORS), separated by commas. * = any website. Blank = none.
+cors_origins = %s
+`, station, source, cfg.Dest, cfg.CopyExisting, cfg.AutoStart, cfg.StartInTray, cfg.WebServer, cfg.WebPort, cfg.TSHTheme, strings.Join(cfg.CORSOrigins, ", "))
 	return []byte(b.String())
 }
 

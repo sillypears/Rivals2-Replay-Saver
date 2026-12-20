@@ -43,6 +43,19 @@ func TestFirstRunFallsBackWhenProgramFolderIsReadOnly(t *testing.T) {
 	}
 }
 
+func TestIsGoRunBuild(t *testing.T) {
+	for exe, want := range map[string]bool{
+		"/tmp/go-build3471/b001/exe/rivals2-replay-saver":                     true,
+		`C:\Users\me\AppData\Local\Temp\go-build123\b001\exe\app.exe`:         true,
+		`C:\Tools\ReplaySaver\rivals2-replay-saver-windows-amd64.exe`:         false,
+		"/home/me/rivals2-replay-saver/dist/rivals2-replay-saver-linux-amd64": false,
+	} {
+		if got := isGoRunBuild(exe); got != want {
+			t.Errorf("isGoRunBuild(%q) = %v, want %v", exe, got, want)
+		}
+	}
+}
+
 func TestParseINI(t *testing.T) {
 	t.Setenv("REPLAY_SHARE", `\\nas\replays`)
 	cfg := defaultConfig()
@@ -53,6 +66,7 @@ station =
 copy_to = "%REPLAY_SHARE%\event"
 copy_existing = TRUE
 auto_start = 0
+cors_origins = https://sandberts.space, https://example.org
 `
 	if err := parseINI([]byte(src), &cfg); err != nil {
 		t.Fatal(err)
@@ -65,6 +79,9 @@ auto_start = 0
 	}
 	if cfg.Dest != `\\nas\replays\event` {
 		t.Errorf("copy_to = %q", cfg.Dest)
+	}
+	if len(cfg.CORSOrigins) != 2 || cfg.CORSOrigins[1] != "https://example.org" {
+		t.Errorf("cors_origins = %q", cfg.CORSOrigins)
 	}
 	if !cfg.CopyExisting || cfg.AutoStart {
 		t.Errorf("bools parsed wrong: %+v", cfg)

@@ -258,3 +258,8 @@ go.work.sum
 # Editor/IDE
 # .idea/
 # .vscode/
+# created when running with `go run .` from the project folder
+/config.ini
+/tsh-theme/
+# output of a plain `go build` in the project folder
+/rivals2-replay-saver
