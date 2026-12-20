@@ -19,10 +19,7 @@ const (
 )
 
 // Config holds the settings shown in the window.
-//
-// Station and Source are the effective values. In the file, a blank station
-// means "this computer's host name" and a blank replay_folder means "the game's
-// default folder", so organizers can hand out one file for every station.
+
 type Config struct {
 	Station      string
 	Source       string
@@ -32,11 +29,11 @@ type Config struct {
 	StartInTray  bool
 	WebServer    bool
 	WebPort      int
-	TSHTheme     string // blank = the tsh-theme folder next to the program
+	TSHTheme     string 
 	CORSOrigins  []string
 
-	path    string // file the settings were loaded from and are saved to
-	created bool   // the file did not exist and was created with defaults
+	path    string
+	created bool
 }
 
 func defaultConfig() Config {
@@ -52,8 +49,6 @@ func defaultConfig() Config {
 	}
 }
 
-// configPaths lists where config.ini is looked for, in order: next to the
-// program (for organizers to distribute), then the user's settings folder.
 func configPaths() []string {
 	var out []string
 	if dir := programDir(); dir != "" {
@@ -65,9 +60,6 @@ func configPaths() []string {
 	return out
 }
 
-// programDir is the folder holding the program, where config.ini and the
-// tsh-theme folder live. Under "go run" the program is built into a temporary
-// folder that is deleted afterwards, so the current folder is used instead.
 func programDir() string {
 	exe, err := os.Executable()
 	if err != nil {
@@ -84,8 +76,6 @@ func programDir() string {
 	return filepath.Dir(exe)
 }
 
-// isGoRunBuild reports whether exe was built by "go run", which puts it in
-// <temp>/go-build<random>/.../exe/.
 func isGoRunBuild(exe string) bool {
 	for _, part := range strings.FieldsFunc(exe, func(r rune) bool { return r == '/' || r == '\\' }) {
 		if strings.HasPrefix(part, "go-build") {
@@ -97,10 +87,7 @@ func isGoRunBuild(exe string) bool {
 
 func loadConfig() (Config, error) { return loadConfigFrom(configPaths()) }
 
-// loadConfigFrom reads the first settings file in paths that exists. If none
-// does, it writes the defaults to the first location that can be written, so
-// on first run config.ini appears next to the program, ready to edit and copy
-// to other stations.
+
 func loadConfigFrom(paths []string) (Config, error) {
 	cfg := defaultConfig()
 	for _, p := range paths {
@@ -192,8 +179,6 @@ func parseINI(data []byte, cfg *Config) error {
 	return nil
 }
 
-// stripInlineComment drops a trailing "; comment" or "# comment". The marker
-// must follow whitespace, so paths containing ; or # are left alone.
 func stripInlineComment(s string) string {
 	for i := 0; i < len(s); i++ {
 		if (s[i] == ';' || s[i] == '#') && (i == 0 || s[i-1] == ' ' || s[i-1] == '\t') {
@@ -297,7 +282,6 @@ cors_origins = %s
 	return []byte(b.String())
 }
 
-// defaultStation is the computer's short host name, e.g. "station1".
 func defaultStation() string {
 	h, err := os.Hostname()
 	if err != nil {
@@ -309,7 +293,6 @@ func defaultStation() string {
 	return sanitizeStation(h)
 }
 
-// sanitizeStation removes characters that are not allowed in file names.
 func sanitizeStation(s string) string {
 	s = strings.TrimSpace(s)
 	return strings.Map(func(r rune) rune {
@@ -320,7 +303,6 @@ func sanitizeStation(s string) string {
 	}, s)
 }
 
-// defaultSource returns where Rivals 2 saves replays on this OS.
 func defaultSource() string {
 	const rel = "Rivals2/Saved/Replays"
 	if runtime.GOOS == "windows" {
@@ -333,7 +315,6 @@ func defaultSource() string {
 		return filepath.Join(local, filepath.FromSlash(rel))
 	}
 
-	// Linux: the game runs under Proton (Steam app 2217000).
 	home, _ := os.UserHomeDir()
 	prefix := "steamapps/compatdata/2217000/pfx/drive_c/users/steamuser/AppData/Local/" + rel
 	candidates := []string{

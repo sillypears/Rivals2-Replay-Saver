@@ -25,12 +25,11 @@ import (
 //go:embed web/index.html
 var indexHTML []byte
 
-// Replay is one file shown on the web page.
 type Replay struct {
 	Station string    `json:"station"`
 	File    string    `json:"file"`
 	URL     string    `json:"url"`
-	Played  time.Time `json:"played"` // from the file name, else the file's modified time
+	Played  time.Time `json:"played"`
 	Size    int64     `json:"size"`
 	Players []Player  `json:"players"`
 	Game    int       `json:"game"`
@@ -41,8 +40,6 @@ type Player struct {
 	Character string `json:"character"`
 }
 
-// The game names replays like
-// 2026-12-08_11-14-10-375-pears(Lox)-Ethren(Oly)-Game1.rpl
 var (
 	replayNameRe = regexp.MustCompile(`^(\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2})-(\d{1,3})-(.*)-Game(\d+)\.rpl$`)
 	playerRe     = regexp.MustCompile(`(.+?)\(([^()]*)\)(?:-|$)`)
@@ -66,8 +63,6 @@ func parseReplayName(name string) (played time.Time, players []Player, game int,
 	return played, players, game, true
 }
 
-// listReplays finds the replays in root: one folder per station, plus any
-// replays sitting directly in root. Newest first.
 func listReplays(root string) ([]Replay, error) {
 	entries, err := os.ReadDir(root)
 	if err != nil {
@@ -109,18 +104,14 @@ func listReplays(root string) ([]Replay, error) {
 	return out, nil
 }
 
-// WebServer serves the replay page and the replay files, read-only.
 type WebServer struct {
 	dir      string
-	themeDir string // where TSH theme files are dropped
+	themeDir string
 	srv      *http.Server
 	ln       net.Listener
 
-	// OnDownload, if set, is called for each replay downloaded.
 	OnDownload func(file, remote string)
 
-	// CORSOrigins are the other websites allowed to fetch the replay list and
-	// files from a browser, e.g. "https://sandberts.space". "*" allows any.
 	CORSOrigins []string
 
 	mu     sync.Mutex
@@ -128,12 +119,8 @@ type WebServer struct {
 	when   time.Time
 }
 
-// NewWebServer serves the replays in dir, themed by the TSH files in themeDir
-// if there are any.
 func NewWebServer(dir, themeDir string) *WebServer { return &WebServer{dir: dir, themeDir: themeDir} }
 
-// layout finds the TSH layout on every request, so dropped-in or changed
-// theme files are picked up without a restart. "" means the built-in look.
 func (s *WebServer) layout() string {
 	l, err := findTSHLayout(s.themeDir)
 	if err != nil {
@@ -142,7 +129,6 @@ func (s *WebServer) layout() string {
 	return l
 }
 
-// Start listens on port on every network interface.
 func (s *WebServer) Start(port int) error {
 	ln, err := net.Listen("tcp", fmt.Sprintf(":%d", port))
 	if err != nil {
@@ -179,7 +165,6 @@ func (s *WebServer) Handler() http.Handler {
 	return s.cors(mux)
 }
 
-// serveIcon serves the app icon (an SVG) as the page's favicon.
 func serveIcon(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "image/svg+xml")
 	w.Header().Set("Cache-Control", "max-age=86400")
@@ -224,8 +209,6 @@ func (s *WebServer) cors(next http.Handler) http.Handler {
 	})
 }
 
-// Replays lists the folder, reusing a listing up to two seconds old so many
-// open pages do not each walk a network share.
 func (s *WebServer) Replays() ([]Replay, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -326,7 +309,6 @@ func (s *WebServer) serveThemeCSS(w http.ResponseWriter, r *http.Request) {
 	w.Write(css)
 }
 
-// themeAssetTypes are the only layout files served: fonts and images.
 var themeAssetTypes = map[string]bool{
 	".ttf": true, ".otf": true, ".woff": true, ".woff2": true,
 	".png": true, ".jpg": true, ".jpeg": true, ".webp": true, ".gif": true, ".svg": true,
@@ -362,7 +344,6 @@ func (s *WebServer) serveThemeAsset(w http.ResponseWriter, r *http.Request) {
 	http.ServeContent(w, r, rel, info.ModTime(), f)
 }
 
-// pageAddresses lists the URLs other devices on the network can use.
 func pageAddresses(port int) []string {
 	var out []string
 	addrs, _ := net.InterfaceAddrs()

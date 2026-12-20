@@ -12,27 +12,22 @@ import (
 	"time"
 )
 
-// ReplayExt is the extension Rivals 2 uses for finished replays. While a match
-// is in progress the game writes to replay.tmp, which is ignored.
 const ReplayExt = ".rpl"
 
-// Options controls where replays are copied from and to.
 type Options struct {
 	Source       string
 	Dest         string
-	Station      string // replays go to <Dest>/<Station>/, keeping their original names
-	CopyExisting bool   // copy replays already present when watching starts
+	Station      string
+	CopyExisting bool
 
-	PollInterval time.Duration // how often the source folder is scanned
-	SettleTime   time.Duration // how long a file must stay unchanged before it is copied
+	PollInterval time.Duration
+	SettleTime   time.Duration
 }
 
-// DestDir is the folder replays are copied into: one per station.
 func (o Options) DestDir() string {
 	return filepath.Join(o.Dest, o.Station)
 }
 
-// fileState tracks one replay in the source folder.
 type fileState struct {
 	size        int64
 	mod         time.Time
@@ -49,7 +44,6 @@ func (f *fileState) upToDate() bool {
 	return f.copied && f.copiedSize == f.size && f.copiedMod.Equal(f.mod)
 }
 
-// Watcher polls the source folder and copies finished replays to the destination.
 type Watcher struct {
 	opts  Options
 	logf  func(format string, args ...any)
@@ -58,7 +52,6 @@ type Watcher struct {
 
 	sourceMissing bool
 
-	// OnCopied, if set, is called after each successful copy.
 	OnCopied func(dst string)
 }
 
@@ -72,7 +65,6 @@ func NewWatcher(opts Options, logf func(format string, args ...any)) *Watcher {
 	return &Watcher{opts: opts, logf: logf, files: map[string]*fileState{}, now: time.Now}
 }
 
-// Run scans until ctx is cancelled.
 func (w *Watcher) Run(ctx context.Context) {
 	w.start()
 	t := time.NewTicker(w.opts.PollInterval)
@@ -87,15 +79,13 @@ func (w *Watcher) Run(ctx context.Context) {
 	}
 }
 
-// start records the replays already in the source folder. Unless CopyExisting
-// is set they count as handled, so only replays from new games are copied.
 func (w *Watcher) start() {
 	if err := os.MkdirAll(w.opts.DestDir(), 0o755); err != nil {
 		w.logf("Could not create destination folder %s: %v (will keep retrying)", w.opts.DestDir(), err)
 	}
 	entries, err := w.listReplays()
 	if err != nil {
-		return // scan() reports the problem
+		return
 	}
 	if w.opts.CopyExisting {
 		w.logf("Found %d replays already in the folder; copying any not yet in the destination", len(entries))
@@ -131,7 +121,7 @@ func (w *Watcher) listReplays() (map[string]fs.FileInfo, error) {
 		}
 		info, err := e.Info()
 		if err != nil {
-			continue // removed between ReadDir and Info
+			continue
 		}
 		out[e.Name()] = info
 	}
@@ -171,7 +161,6 @@ func (w *Watcher) handle(name string, st *fileState) {
 	dst := filepath.Join(w.opts.DestDir(), name)
 	recopy := st.copied
 
-	// Already copied in an earlier session: nothing to do.
 	if !recopy {
 		if info, err := os.Stat(dst); err == nil && info.Size() == st.size {
 			st.copied, st.copiedSize, st.copiedMod = true, st.size, st.mod
@@ -200,9 +189,6 @@ func (w *Watcher) handle(name string, st *fileState) {
 	}
 }
 
-// copyFile copies src to dst through a temporary file, so a half-written
-// replay never appears under its final name on the destination. The copy keeps
-// the original's modified time, i.e. when the game finished saving it.
 func copyFile(src, dst string, mod time.Time) (err error) {
 	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
 		return err

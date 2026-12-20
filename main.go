@@ -38,9 +38,6 @@ const (
 	logErr
 )
 
-// ui is the main window. It runs in one of two modes: a station, which
-// watches the game's replay folder and copies new replays, or the server,
-// which only hosts the replay web page for the shared folder.
 type ui struct {
 	app    fyne.App
 	win    fyne.Window
@@ -66,14 +63,13 @@ type ui struct {
 	statusDot  *canvas.Circle
 	statusText *widget.Label
 	startStop  *widget.Button
-	stat2      *widget.Label // copied this session / replays available
-	stat3      *widget.Label // last copy
+	stat2      *widget.Label
+	stat3      *widget.Label
 	copied     int
 
 	logGrid   *widget.TextGrid
 	logScroll *container.Scroll
 
-	// System tray (nil when the desktop has no tray support).
 	desk         desktop.App
 	trayMenu     *fyne.Menu
 	trayToggle   *fyne.MenuItem
@@ -81,7 +77,7 @@ type ui struct {
 	toldAboutBar bool
 
 	running bool
-	cancel  context.CancelFunc // stops the watcher or the server's refresh loop
+	cancel  context.CancelFunc
 	done    chan struct{}
 	web     *WebServer
 }
@@ -181,7 +177,7 @@ func (u *ui) quit() {
 	}
 	if u.cancel != nil {
 		u.cancel()
-		<-u.done // don't leave a half-copied .partial file behind
+		<-u.done
 	}
 	if u.web != nil {
 		u.web.Stop()
@@ -189,7 +185,6 @@ func (u *ui) quit() {
 	u.app.Quit()
 }
 
-// verb is the label of the start/stop button.
 func (u *ui) verb(running bool) string {
 	switch {
 	case u.server && running:
@@ -215,7 +210,6 @@ func (u *ui) build() fyne.CanvasObject {
 	u.auto.SetChecked(u.cfg.AutoStart)
 	u.tray = widget.NewCheck("Launch hidden in the tray", nil)
 	u.tray.SetChecked(u.cfg.StartInTray)
-	// These only matter at the next launch, so they stay editable while running.
 	for _, c := range []*widget.Check{u.auto, u.tray} {
 		c.OnChanged = func(bool) { u.saveNow() }
 	}
@@ -343,7 +337,6 @@ func (u *ui) tiles() fyne.CanvasObject {
 	return container.NewGridWithColumns(3, status, tile("Copied this session", u.stat2), tile("Last copy", u.stat3))
 }
 
-// card is a rounded panel that groups part of the window.
 func (u *ui) card(content fyne.CanvasObject) fyne.CanvasObject {
 	bg := canvas.NewRectangle(cardColor(u.app.Settings().ThemeVariant()))
 	bg.CornerRadius = 12
@@ -619,7 +612,6 @@ func (u *ui) startServer() {
 		u.log(logInfo, "No TSH theme yet: drop your TSH layout files into %s to theme the page", themeDir)
 	}
 
-	// Keep the "Replays available" tile current.
 	ctx, cancel := context.WithCancel(context.Background())
 	u.cancel, u.done = cancel, make(chan struct{})
 	done := u.done
@@ -656,7 +648,7 @@ func (u *ui) stop() {
 	u.setStatus("Stopping…", theme.Color(theme.ColorNameWarning))
 	go func() {
 		if done != nil {
-			<-done // let an in-progress copy finish before allowing a restart
+			<-done
 		}
 		if ws != nil {
 			ws.Stop()
@@ -672,7 +664,6 @@ func (u *ui) stop() {
 	}()
 }
 
-// log appends a line to the activity view. Call only from the UI goroutine.
 func (u *ui) log(kind logKind, format string, args ...any) {
 	line := time.Now().Format("15:04:05  ") + fmt.Sprintf(format, args...)
 	u.logGrid.Append(line)

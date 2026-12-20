@@ -7,9 +7,7 @@ import (
 )
 
 var (
-	//go:embed assets/icon-active.svg
 	iconActiveSVG []byte
-	//go:embed assets/icon-idle.svg
 	iconIdleSVG []byte
 
 	iconActive = fyne.NewStaticResource("icon-active.svg", iconActiveSVG)
