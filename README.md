@@ -123,7 +123,7 @@ This runs on each station to collect logs and move them. Currently the watcher p
 
 ![Server 01](docs/server01.png) ![Server 02](docs/server02.png)
 
-![Web 02](docs/web01.png)
+![Web](docs/web.png)
 
 ## Running from source
 
