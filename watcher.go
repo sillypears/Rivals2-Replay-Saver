@@ -55,12 +55,19 @@ type Watcher struct {
 	OnCopied func(dst string)
 }
 
+// Defaults for how often the replay folder is checked, and how long a replay
+// must stop changing before it is copied. config.ini can override both.
+const (
+	DefaultPollInterval = 60 * time.Second
+	DefaultSettleTime   = 120 * time.Second
+)
+
 func NewWatcher(opts Options, logf func(format string, args ...any)) *Watcher {
 	if opts.PollInterval <= 0 {
-		opts.PollInterval = 2 * time.Second
+		opts.PollInterval = DefaultPollInterval
 	}
 	if opts.SettleTime <= 0 {
-		opts.SettleTime = 5 * time.Second
+		opts.SettleTime = DefaultSettleTime
 	}
 	return &Watcher{opts: opts, logf: logf, files: map[string]*fileState{}, now: time.Now}
 }

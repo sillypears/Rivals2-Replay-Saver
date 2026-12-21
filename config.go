@@ -10,6 +10,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"time"
 )
 
 const (
@@ -31,6 +32,8 @@ type Config struct {
 	WebPort      int
 	TSHTheme     string
 	CORSOrigins  []string
+	PollInterval time.Duration
+	SettleTime   time.Duration
 
 	path    string
 	created bool
@@ -46,6 +49,8 @@ func defaultConfig() Config {
 		WebServer:    false,
 		WebPort:      defaultWebPort,
 		CORSOrigins:  []string{"https://sandberts.space"},
+		PollInterval: DefaultPollInterval,
+		SettleTime:   DefaultSettleTime,
 	}
 }
 
@@ -165,6 +170,10 @@ func parseINI(data []byte, cfg *Config) error {
 			cfg.TSHTheme = expandEnv(val)
 		case "cors_origins":
 			cfg.CORSOrigins = splitList(val)
+		case "poll_interval":
+			cfg.PollInterval, err = parseSeconds(val, DefaultPollInterval, 250*time.Millisecond, 10*time.Minute)
+		case "settle_time":
+			cfg.SettleTime, err = parseSeconds(val, DefaultSettleTime, time.Second, 30*time.Minute)
 		default:
 			err = fmt.Errorf("unknown setting %q", key)
 		}
@@ -201,6 +210,25 @@ func parsePort(s string) (int, error) {
 		return 0, fmt.Errorf("%q is not a port number (1-65535)", s)
 	}
 	return n, nil
+}
+
+// parseSeconds reads a number of seconds such as "2", "0.5" or "2s".
+// Blank means def; values outside min..max are refused.
+func parseSeconds(s string, def, min, max time.Duration) (time.Duration, error) {
+	if s == "" {
+		return def, nil
+	}
+	f, err := strconv.ParseFloat(strings.TrimSuffix(strings.ToLower(s), "s"), 64)
+	d := time.Duration(f * float64(time.Second))
+	if err != nil || d < min || d > max {
+		return 0, fmt.Errorf("%q is not a number of seconds between %s and %s", s, seconds(min), seconds(max))
+	}
+	return d, nil
+}
+
+// seconds formats d the way parseSeconds reads it: 2, 0.5, 60.
+func seconds(d time.Duration) string {
+	return strconv.FormatFloat(d.Seconds(), 'f', -1, 64)
 }
 
 func parseBool(s string) (bool, error) {
@@ -277,8 +305,24 @@ tsh_theme = %s
 ; Other websites allowed to read the replay list and files from their own
 ; pages (CORS), separated by commas. * = any website. Blank = none.
 cors_origins = %s
-`, station, source, cfg.Dest, cfg.CopyExisting, cfg.AutoStart, cfg.StartInTray, cfg.WebServer, cfg.WebPort, cfg.TSHTheme, strings.Join(cfg.CORSOrigins, ", "))
+
+; Advanced: how often (in seconds) the replay folder is checked for new
+; replays, and how long a replay must stop changing before it is copied.
+; Blank = the defaults (%s and %s).
+poll_interval = %s
+settle_time = %s
+`, station, source, cfg.Dest, cfg.CopyExisting, cfg.AutoStart, cfg.StartInTray, cfg.WebServer, cfg.WebPort, cfg.TSHTheme, strings.Join(cfg.CORSOrigins, ", "),
+		seconds(DefaultPollInterval), seconds(DefaultSettleTime), defaultSeconds(cfg.PollInterval, DefaultPollInterval), defaultSeconds(cfg.SettleTime, DefaultSettleTime))
 	return []byte(b.String())
+}
+
+// defaultSeconds writes d, or blank if it is the default, so files keep
+// following the program's defaults unless someone changed them on purpose.
+func defaultSeconds(d, def time.Duration) string {
+	if d == def || d <= 0 {
+		return ""
+	}
+	return seconds(d)
 }
 
 func defaultStation() string {

@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestFirstRunCreatesConfigNextToProgram(t *testing.T) {
@@ -121,5 +122,44 @@ func TestINIRoundTripKeepsAutomaticValuesBlank(t *testing.T) {
 	}
 	if back.Dest != cfg.Dest || back.CopyExisting != cfg.CopyExisting || back.Station != cfg.Station {
 		t.Errorf("round trip mismatch: %+v vs %+v", back, cfg)
+	}
+}
+
+func TestParseINITimings(t *testing.T) {
+	cfg := defaultConfig()
+	if cfg.PollInterval != DefaultPollInterval || cfg.SettleTime != DefaultSettleTime {
+		t.Fatalf("defaults not applied: %v %v", cfg.PollInterval, cfg.SettleTime)
+	}
+	if err := parseINI([]byte("poll_interval = 0.5\nsettle_time = 10s ; slow share\n"), &cfg); err != nil {
+		t.Fatal(err)
+	}
+	if cfg.PollInterval != 500*time.Millisecond || cfg.SettleTime != 10*time.Second {
+		t.Errorf("got poll=%v settle=%v", cfg.PollInterval, cfg.SettleTime)
+	}
+	if err := parseINI([]byte("poll_interval =\nsettle_time =\n"), &cfg); err != nil {
+		t.Fatal(err)
+	}
+	if cfg.PollInterval != DefaultPollInterval || cfg.SettleTime != DefaultSettleTime {
+		t.Errorf("blank should mean default, got poll=%v settle=%v", cfg.PollInterval, cfg.SettleTime)
+	}
+	err := parseINI([]byte("poll_interval = 0\nsettle_time = soon\npoll_interval = 3600\n"), &cfg)
+	if err == nil || !strings.Contains(err.Error(), "line 1") || !strings.Contains(err.Error(), "line 2") || !strings.Contains(err.Error(), "line 3") {
+		t.Errorf("want errors for lines 1-3, got %v", err)
+	}
+}
+
+func TestINIRoundTripTimings(t *testing.T) {
+	cfg := defaultConfig()
+	out := string(formatINI(cfg))
+	if !strings.Contains(out, "\npoll_interval = \n") || !strings.Contains(out, "\nsettle_time = \n") {
+		t.Errorf("default timings should be saved blank:\n%s", out)
+	}
+	cfg.PollInterval, cfg.SettleTime = 1500*time.Millisecond, 8*time.Second
+	back := defaultConfig()
+	if err := parseINI(formatINI(cfg), &back); err != nil {
+		t.Fatal(err)
+	}
+	if back.PollInterval != cfg.PollInterval || back.SettleTime != cfg.SettleTime {
+		t.Errorf("round trip: got %v %v", back.PollInterval, back.SettleTime)
 	}
 }

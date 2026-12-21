@@ -393,6 +393,8 @@ func (u *ui) options() Options {
 		Dest:         u.cfg.Dest,
 		Station:      u.cfg.Station,
 		CopyExisting: u.cfg.CopyExisting,
+		PollInterval: u.cfg.PollInterval,
+		SettleTime:   u.cfg.SettleTime,
 	}
 }
 
@@ -539,6 +541,9 @@ func (u *ui) startWatching() {
 	u.setRunning(true)
 	u.log(logInfo, "Watching %s", opts.Source)
 	u.log(logInfo, "Copying to %s", opts.DestDir())
+	if u.cfg.PollInterval != DefaultPollInterval || u.cfg.SettleTime != DefaultSettleTime {
+		u.log(logInfo, "Checking every %ss, copying once a replay is unchanged for %ss", seconds(u.cfg.PollInterval), seconds(u.cfg.SettleTime))
+	}
 
 	w := NewWatcher(opts, func(format string, args ...any) {
 		msg := fmt.Sprintf(format, args...)
