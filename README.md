@@ -28,7 +28,7 @@ Set the folder to copy to, press **Start watching**, and leave it running. Closi
 
 - Replays are **copied**, never moved or deleted.
 - The copy-to folder is created if it does not exist.
-- A replay is copied once it has stopped changing for a few seconds. The game's in-progress `replay.tmp` is ignored. If the game changes a replay after it was copied, the copy is updated.
+- The replay folder is checked every minute, and a replay is copied once it has stopped changing for 2 minutes (both adjustable, see `poll_interval` and `settle_time` below). The game's in-progress `replay.tmp` is ignored. If the game changes a replay after it was copied, the copy is updated.
 - If the network share is unavailable, the copy is retried until it works.
 - Replays already copied (same name and size at the destination) are skipped, so restarting the app never makes duplicates.
 
@@ -47,6 +47,8 @@ web_server = false        ; true = host the replay web page, don't copy
 web_port = 8080
 tsh_theme =               ; blank = the tsh-theme folder next to the program
 cors_origins = https://sandberts.space   ; sites allowed to use the replay list
+poll_interval =           ; seconds between folder checks; blank = 60
+settle_time =             ; seconds a replay must be unchanged before copying; blank = 120
 ```
 
 Leave `station` and `replay_folder` blank and the same file works on every station. `%NAME%` in a value is replaced by the environment variable `NAME`. Changes made in the window are saved back to the same file.
@@ -110,6 +112,18 @@ web server mode starts) and the page picks them up, no restart needed:
 - if TSH's `out` folder is there too, the page title shows the tournament name
 
 To use a live TSH install instead, set `tsh_theme` to its folder.
+
+## What it is
+
+### Client
+
+This runs on each station to collect logs and move them. Currently the watcher polling time is defaulting to 60 second polling and 120 second settling is how long to wait until a given file has changed, for example when replay.tmp exists.
+
+![Client 01](docs/client01.png) ![Client 02](docs/client02.png)
+
+![Server 01](docs/server01.png) ![Server 02](docs/server02.png)
+
+![Web 02](docs/we02b.png)
 
 ## Running from source
 
